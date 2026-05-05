@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KosAir Pro</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+    --blue1:#e0f2fe;
+    --blue2:#bae6fd;
+    --blue3:#7dd3fc;
+    --blue4:#38bdf8;
+    --blue5:#0ea5e9;
+    --dark:#0f172a;
+}
+
+/* ===== BODY ===== */
+body{
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    background:linear-gradient(135deg,var(--blue1),var(--blue3));
+    color:var(--dark);
+}
+
+/* ===== NAV ===== */
+nav{
+    display:flex;
+    justify-content:space-between;
+    padding:15px 20px;
+    background:rgba(255,255,255,0.5);
+    backdrop-filter:blur(12px);
+    box-shadow:0 4px 20px rgba(0,0,0,0.05);
+}
+
+.logo{
+    font-size:22px;
+    font-weight:700;
+    color:var(--blue5);
+}
+
+/* ===== BUTTON ===== */
+.btn{
+    background:linear-gradient(45deg,var(--blue4),var(--blue5));
+    border:none;
+    padding:10px 18px;
+    border-radius:25px;
+    color:white;
+    cursor:pointer;
+    box-shadow:0 4px 15px rgba(56,189,248,0.4);
+}
+
+/* ===== CONTAINER ===== */
+.container{
+    padding:20px;
+}
+
+/* ===== CARD ===== */
+.card{
+    background:rgba(255,255,255,0.6);
+    padding:20px;
+    border-radius:20px;
+    margin-bottom:15px;
+    backdrop-filter:blur(15px);
+    box-shadow:0 10px 30px rgba(0,0,0,0.08);
+}
+
+/* ===== GAUGE ===== */
+.gauge{
+    width:200px;
+    height:200px;
+    border-radius:50%;
+    background:conic-gradient(#22c55e 0,#eab308 180deg,#ef4444 360deg);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin:auto;
+    box-shadow:0 0 30px rgba(56,189,248,0.4);
+}
+
+.gauge-inner{
+    width:120px;
+    height:120px;
+    background:white;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:bold;
+}
+
+/* ===== GRID ===== */
+.grid{
+    display:grid;
+    gap:15px;
+}
+
+@media(min-width:768px){
+    .grid{
+        grid-template-columns:repeat(2,1fr);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<nav>
+    <div class="logo">KosAir Pro</div>
+    <div>
+        <button class="btn" onclick="connectESP()">Connect</button>
+        <button class="btn" onclick="simulate()">Simulasi</button>
+    </div>
+</nav>
+
+<div class="container">
+
+<div class="card">
+    <h2>Kelembapan</h2>
+    <h1 id="hum">--%</h1>
+</div>
+
+<div class="card">
+    <h3>Status: <span id="status">-</span></h3>
+    <h3>Kipas: <span id="fan">-</span></h3>
+</div>
+
+<div class="card">
+    <h3>Rekomendasi</h3>
+    <p id="rec">Menunggu data...</p>
+</div>
+
+<div class="gauge">
+    <div class="gauge-inner">
+        <span id="gaugeText">--%</span>
+    </div>
+</div>
+
+<div class="card">
+    <canvas id="chart"></canvas>
+</div>
+
+<div class="grid">
+    <div class="card">
+        <h3>Kelembapan Ideal</h3>
+        <p>40–60% menjaga kesehatan & kenyamanan.</p>
+    </div>
+
+    <div class="card">
+        <h3>Bahaya Kelembapan Tinggi</h3>
+        <p>>70% memicu jamur & bakteri.</p>
+    </div>
+
+    <div class="card">
+        <h3>Dampak Kesehatan</h3>
+        <p>ISPA, alergi, gangguan pernapasan.</p>
+    </div>
+
+    <div class="card">
+        <h3>Solusi</h3>
+        <p>Ventilasi otomatis menjaga udara tetap sehat.</p>
+    </div>
+</div>
+
+</div>
+
+<script>
+let labelsArr=[];
+let dataArr=[];
+let interval;
+
+const ctx=document.getElementById('chart');
+
+const chart=new Chart(ctx,{
+    type:'line',
+    data:{
+        labels:labelsArr,
+        datasets:[{
+            label:'Kelembapan',
+            data:dataArr,
+            borderColor:'#0ea5e9',
+            backgroundColor:'rgba(56,189,248,0.2)',
+            tension:0.4
+        }]
+    }
+});
+
+function updateUI(hum){
+    document.getElementById("hum").innerText=hum+"%";
+    document.getElementById("gaugeText").innerText=hum+"%";
+
+    let status,fan,rec;
+
+    if(hum<60){
+        status="AMAN"; fan="OFF"; rec="Udara sehat 👍";
+    }else if(hum<70){
+        status="WASPADA"; fan="LOW"; rec="Mulai ventilasi";
+    }else{
+        status="BAHAYA"; fan="HIGH"; rec="Segera nyalakan kipas!";
+    }
+
+    document.getElementById("status").innerText=status;
+    document.getElementById("fan").innerText=fan;
+    document.getElementById("rec").innerText=rec;
+
+    let time=new Date().toLocaleTimeString();
+    labelsArr.push(time);
+    dataArr.push(hum);
+
+    if(dataArr.length>10){
+        dataArr.shift();
+        labelsArr.shift();
+    }
+
+    chart.update();
+}
+
+function connectESP(){
+    let ip=prompt("Masukkan IP ESP");
+    if(!ip) return;
+
+    if(interval) clearInterval(interval);
+
+    interval=setInterval(async()=>{
+        try{
+            const res=await fetch(`http://${ip}/data`);
+            const data=await res.json();
+            updateUI(data.humidity);
+        }catch(e){
+            console.log("Error:",e);
+        }
+    },2000);
+}
+
+function simulate(){
+    let hum=Math.floor(Math.random()*50)+40;
+    updateUI(hum);
+}
+</script>
+
+</body>
+</html>
